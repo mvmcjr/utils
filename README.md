@@ -31,6 +31,15 @@ npm install
 npm run dev
 ```
 
+## Running with Docker
+
+```bash
+docker build -t utils .
+docker run -p 8080:80 utils
+```
+
+Then open http://localhost:8080.
+
 ## Stack
 
 - [Vite](https://vitejs.dev) + React 19
