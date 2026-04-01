@@ -7,6 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { parseInput, type ConfigEntry } from "@/utils/parsers"
 import { diffConfigs, type DiffEntry, type DiffStatus } from "@/utils/converters"
 import { GitCompare, AlertCircle } from "lucide-react"
+import { cn } from "@/lib/utils"
 
 const STATUS_STYLES: Record<DiffStatus, { row: string; badge: string; label: string }> = {
   equal:   { row: "",                                badge: "bg-muted text-muted-foreground",                                                  label: "equal"   },
@@ -48,6 +49,7 @@ export default function Conciliator() {
   const [diff, setDiff] = useState<DiffEntry[] | null>(null)
   const [baseError, setBaseError] = useState<string | null>(null)
   const [compError, setCompError] = useState<string | null>(null)
+  const [activeFilter, setActiveFilter] = useState<DiffStatus | null>(null)
 
   function run() {
     const b = parseSafe(base)
@@ -56,6 +58,7 @@ export default function Conciliator() {
     setCompError(c.error)
     if (b.data && c.data) {
       setDiff(diffConfigs(b.data, c.data))
+      setActiveFilter(null)
     }
   }
 
@@ -65,6 +68,11 @@ export default function Conciliator() {
     setDiff(null)
     setBaseError(null)
     setCompError(null)
+    setActiveFilter(null)
+  }
+
+  function toggleFilter(status: DiffStatus) {
+    setActiveFilter(prev => prev === status ? null : status)
   }
 
   const counts = diff
@@ -75,6 +83,8 @@ export default function Conciliator() {
         equal:   diff.filter(d => d.status === "equal").length,
       }
     : null
+
+  const visibleDiff = diff && activeFilter ? diff.filter(d => d.status === activeFilter) : diff
 
   return (
     <div className="flex flex-col gap-6">
@@ -127,18 +137,58 @@ export default function Conciliator() {
         {diff && <Button variant="outline" onClick={reset}>Reset</Button>}
       </div>
 
-      {diff && (
+      {diff && counts && (
         <Card>
           <CardHeader className="pb-3">
             <CardTitle className="text-base flex flex-wrap items-center gap-2">
               Results
-              {counts && (
-                <>
-                  {counts.changed > 0 && <Badge className="bg-yellow-100 text-yellow-800 dark:bg-yellow-900/50 dark:text-yellow-300">{counts.changed} changed</Badge>}
-                  {counts.added   > 0 && <Badge className="bg-green-100 text-green-800 dark:bg-green-900/50 dark:text-green-300">{counts.added} added</Badge>}
-                  {counts.removed > 0 && <Badge className="bg-red-100 text-red-800 dark:bg-red-900/50 dark:text-red-300">{counts.removed} removed</Badge>}
-                  {counts.equal   > 0 && <Badge variant="secondary">{counts.equal} equal</Badge>}
-                </>
+              {counts.changed > 0 && (
+                <Badge
+                  className={cn(
+                    "cursor-pointer transition-opacity",
+                    "bg-yellow-100 text-yellow-800 dark:bg-yellow-900/50 dark:text-yellow-300",
+                    activeFilter && activeFilter !== "changed" && "opacity-30"
+                  )}
+                  onClick={() => toggleFilter("changed")}
+                >
+                  {counts.changed} changed
+                </Badge>
+              )}
+              {counts.added > 0 && (
+                <Badge
+                  className={cn(
+                    "cursor-pointer transition-opacity",
+                    "bg-green-100 text-green-800 dark:bg-green-900/50 dark:text-green-300",
+                    activeFilter && activeFilter !== "added" && "opacity-30"
+                  )}
+                  onClick={() => toggleFilter("added")}
+                >
+                  {counts.added} added
+                </Badge>
+              )}
+              {counts.removed > 0 && (
+                <Badge
+                  className={cn(
+                    "cursor-pointer transition-opacity",
+                    "bg-red-100 text-red-800 dark:bg-red-900/50 dark:text-red-300",
+                    activeFilter && activeFilter !== "removed" && "opacity-30"
+                  )}
+                  onClick={() => toggleFilter("removed")}
+                >
+                  {counts.removed} removed
+                </Badge>
+              )}
+              {counts.equal > 0 && (
+                <Badge
+                  variant="secondary"
+                  className={cn(
+                    "cursor-pointer transition-opacity",
+                    activeFilter && activeFilter !== "equal" && "opacity-30"
+                  )}
+                  onClick={() => toggleFilter("equal")}
+                >
+                  {counts.equal} equal
+                </Badge>
               )}
             </CardTitle>
           </CardHeader>
@@ -154,7 +204,7 @@ export default function Conciliator() {
                   </tr>
                 </thead>
                 <tbody>
-                  {diff.map(entry => (
+                  {visibleDiff!.map(entry => (
                     <DiffRow key={entry.key} entry={entry} />
                   ))}
                 </tbody>
